@@ -4,7 +4,11 @@
 
 ## 主なページ
 - [診断(登録不要)](https://souzoku.clawtechjp.com/)
-- [相続不動産の解説記事](https://souzoku.clawtechjp.com/blog/)
+- [空き家を壊すと固定資産税はいつから・どれだけ上がるか](https://souzoku.clawtechjp.com/blog/kaitai-hantei.html)
+- [相続した持分だけ売れる？兄弟の同意なしで買取に出す前の確認](https://souzoku.clawtechjp.com/blog/kyoyu-mochibun/)
+- [親の家の名義変更の期限](https://souzoku.clawtechjp.com/blog/souzoku-toki-kigen.html)
+- [国に引き取ってもらえない土地](https://souzoku.clawtechjp.com/blog/kokko-kizoku-kyakka.html)
+- [相続した空き家を放置するとどうなるか](https://souzoku.clawtechjp.com/blog/akiya-souzoku/)
 
 ## 出典と注意
 - 一般的な情報の提供であり、個別の税務・法律の助言ではない。記事には広告(PR)を含む。
