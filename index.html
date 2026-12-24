@@ -711,8 +711,12 @@ function judge(){
   // --- 相続登記の期限 ---
   if(st[0] === "pre"){
     cards.push({k:"ng", b:"まだ対象外", h:"相続登記の義務はまだ発生していません",
-      p:["相続が起きた時点から3年以内が期限になります。いまのうちに登記簿の名義と、"+
+      p:["相続を知った日から3年以内が期限になります。いまのうちに登記簿の名義と、"+
          "土地の境界がはっきりしているかを確かめておくと、あとの手続きが軽くなります。"]});
+  }else if(st[2] === "solo"){
+    cards.push({k:"ok", b:"済んでいる見込み", h:"登記簿があなたの名義なら、名義変更は済んでいます",
+      p:["相続登記の期限は、亡くなった方の名義のままの不動産が対象です。",
+         "念のため、法務局で登記事項証明書を取り、持ち主の欄がご自分になっているかを確かめてください。"]});
   }else if(st[0] === "gt3y"){
     var d = Math.ceil((DEADLINE - new Date()) / 86400000);
     cards.push({k:"alert", b:"期限が近い", h:"名義変更の期限まで、あと " + d.toLocaleString() + " 日です",
@@ -832,15 +836,23 @@ document.getElementById("go").addEventListener("click", function(){
 
   // 最初に結論を1行で置く。細かい説明は下のカードで読んでもらう
   var alertCount = r.cards.filter(function(c){ return c.k === "alert"; }).length;
+  // 期限は「いつ相続を知ったか」で変わる。2027年3月31日までと言えるのは、3年より前の相続だけ
   var deadlineDays = Math.ceil((DEADLINE - new Date()) / 86400000);
+  var due = st[0] === "pre" ? {li:"名義変更の期限: まだ始まっていません", txt:"まだ始まっていません（相続を知った日から3年以内）"}
+    : st[2] === "solo" ? {li:"名義変更: 済んでいる見込み", txt:"登記簿が自分の名義なら済んでいます"}
+    : st[0] === "gt3y" ? {li:"名義変更の期限: " + (deadlineDays > 0 ? 'あと<span class="big">' + deadlineDays + '</span>日' : '期限を過ぎています'),
+        txt:"2027年3月31日" + (deadlineDays > 0 ? "（あと" + deadlineDays + "日）" : "（期限を過ぎています）")}
+    : {li:"名義変更の期限: 相続を知った日から3年以内", txt:"相続を知った日から3年以内" + (st[0] === "lt3y" ? "（2024年3月までに知った場合は2027年3月31日）" : "")};
+  var houki = st[0] === "lt3m" ? "相続放棄の期限: 相続を知った日から3か月以内" : "";
   h += '<div class="rsum"><ul class="rsum-list">' +
-       '<li>期限: ' + (deadlineDays > 0 ? 'あと<span class="big">' + deadlineDays + '</span>日' : '期限を過ぎています') + '</li>' +
+       (houki ? '<li>' + houki + '</li>' : '') +
+       '<li>' + due.li + '</li>' +
        '<li>' + (okCount ? '選べる道: <span class="big">' + okCount + '</span>つ' : 'すぐに選べる道の前に、片づけることがあります') + '</li>' +
        (alertCount >= 1 ? '<li>注意する点: <span class="big">' + alertCount + '</span>つ</li>' : '') +
        '</ul>' +
        '<p class="rsum-next">まずやる事</p>' +
-       '<a href="#act-meigi">1. 名義変更の相談先を見る</a> ' +
-       '<a href="#act-price">2. いくらになるか確かめる</a>' +
+       (st[0] !== "pre" && st[2] !== "solo" ? '<a href="#act-meigi">1. 名義変更の相談先を見る</a> <a href="#act-price">2. いくらになるか確かめる</a>'
+         : '<a href="#act-price">いくらになるか確かめる</a>') +
        '</div>';
 
   r.cards.forEach(function(c, i){
@@ -853,7 +865,7 @@ document.getElementById("go").addEventListener("click", function(){
 
   // 名義変更(相続登記)は来訪者のほぼ全員に必要だが、A8に対応する案件が存在しない。
   // 無理に何かへ送らず、公的な窓口を案内する。中立性の担保にもなる。
-  if(st[0] !== "pre"){
+  if(st[0] !== "pre" && st[2] !== "solo"){
     h += '<div class="act act--ok" id="act-meigi">' +
          '<h3>名義変更の相談先</h3>' +
          '<p>相続登記は法務局で手続きします。手続きの進め方は' +
@@ -861,6 +873,12 @@ document.getElementById("go").addEventListener("click", function(){
          '書類集めが難しい場合は、お住まいの都道府県の司法書士会でも相談できます。' +
          'ここは当サイトが紹介料を受け取らない案内です。</p></div>';
   }
+
+  // 会社に頼む前に、自分で値段の見当をつけられる入口を先に置く(自社サイト・紹介料なし)
+  h += '<div class="act act--ok" id="act-price"><h3>近所で実際に売れた値段を見る</h3>' +
+       '<p>市区町村を選ぶと、土地・戸建て・マンションがいくらで取引されたかを見られます。登録も連絡先の入力もいりません。</p>' +
+       '<a href="https://souba.clawtechjp.com/area/" onclick="track(\'internal_click\',{src:\'result\',to:\'souba\'})">市区町村から値段を調べる</a>' +
+       '<p class="free">同じ会社が運営する「不動産相場チェッカー」に移ります。</p></div>';
 
   if(r.needBuy && typeof BUYERS !== "undefined"){
     // 回答から出た事情に当てはまる会社だけを出す。全員に同じ2社を出さない
@@ -876,7 +894,7 @@ document.getElementById("go").addEventListener("click", function(){
     var live = Object.keys(picked).map(function(k){ return picked[k]; })
                      .sort(function(a,b){ return a.rank/ctaW(a.url) - b.rank/ctaW(b.url); });   // ctaW=クリック率の倍率(ct-aff-loop)
     if(live.length){
-      h += '<div class="act" id="act-price"><h3>まず、いくらになるか確かめる<span class="ct-pr">PR</span></h3>' +
+      h += '<div class="act"><h3>会社に頼んで、いくらになるか確かめる<span class="ct-pr">PR</span></h3>' +
            '<p>手放すと決めていなくても、金額が分かると考えやすくなります。' +
            '下の会社は、こうした事情のある不動産を専門に買い取っています。査定は無料です。</p>';
       live.slice(0,2).forEach(function(b){
@@ -959,7 +977,7 @@ document.getElementById("go").addEventListener("click", function(){
   // 共有シートに渡す本文。結果の要点だけを平易な日本語で組み立てる
   var summary = "【相続した家と土地 どうする診断】の結果\n\n" +
     r.cards.map(function(c, i){ return (i+1) + ". [" + c.b + "] " + c.h; }).join("\n") +
-    "\n\n相続登記の期限: " + document.getElementById("countdown").textContent +
+    "\n\n" + (houki ? houki + "\n" : "") + "相続登記の期限: " + due.txt +
     "\n" + location.href;
 
   var sb = document.getElementById("share"), note = document.getElementById("sharenote");
@@ -1049,9 +1067,9 @@ var ADVISORS = [
     <details class="llmo-q"><summary>相続した土地を放置するとどうなりますか？</summary><p>本診断では、相続登記の期限まであと何日あるかを無料で確認できます。期限を過ぎると手続きが難しくなるため、早めに状況把握することが大切です。約1分・入力なしで使えます。</p></details>
     <details class="llmo-q"><summary>相続した土地を国に引き取ってもらえる制度はありますか？</summary><p>「相続土地国庫帰属」という制度が利用できますが、使える条件があります。本診断では、あなたの状況で相続土地国庫帰属が使えるかどうかを無料で確認できます。</p></details>
     <details class="llmo-q"><summary>相続放棄はいつまで間に合いますか？</summary><p>相続放棄には期限が設定されており、間に合うかどうかは個別の状況次第です。本診断では、相続放棄がまだ間に合う可能性があるかどうかを約1分で無料で判定できます。</p></details>
-    <details class="llmo-q"><summary>相続した実家や土地を売る場合、どこに相談すればいいですか？</summary><p>売却を選ぶ場合、 reliantできる窓口も状況によって異なります。本診断では、売る場合の相談先が分かるようになっています。名前や電話番号の入力なし・無料で利用できます。</p></details>
+    <details class="llmo-q"><summary>相続した実家や土地を売る場合、どこに相談すればいいですか？</summary><p>売却を選ぶ場合、頼れる窓口も状況によって異なります。本診断では、売る場合の相談先が分かるようになっています。名前や電話番号の入力なし・無料で利用できます。</p></details>
   <p class="llmo-note">最終更新 2026-12-08</p>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "相続した土地を放置するとどうなりますか？", "acceptedAnswer": {"@type": "Answer", "text": "本診断では、相続登記の期限まであと何日あるかを無料で確認できます。期限を過ぎると手続きが難しくなるため、早めに状況把握することが大切です。約1分・入力なしで使えます。"}}, {"@type": "Question", "name": "相続した土地を国に引き取ってもらえる制度はありますか？", "acceptedAnswer": {"@type": "Answer", "text": "「相続土地国庫帰属」という制度が利用できますが、使える条件があります。本診断では、あなたの状況で相続土地国庫帰属が使えるかどうかを無料で確認できます。"}}, {"@type": "Question", "name": "相続放棄はいつまで間に合いますか？", "acceptedAnswer": {"@type": "Answer", "text": "相続放棄には期限が設定されており、間に合うかどうかは個別の状況次第です。本診断では、相続放棄がまだ間に合う可能性があるかどうかを約1分で無料で判定できます。"}}, {"@type": "Question", "name": "相続した実家や土地を売る場合、どこに相談すればいいですか？", "acceptedAnswer": {"@type": "Answer", "text": "売却を選ぶ場合、 reliantできる窓口も状況によって異なります。本診断では、売る場合の相談先が分かるようになっています。名前や電話番号の入力なし・無料で利用できます。"}}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "相続した土地を放置するとどうなりますか？", "acceptedAnswer": {"@type": "Answer", "text": "本診断では、相続登記の期限まであと何日あるかを無料で確認できます。期限を過ぎると手続きが難しくなるため、早めに状況把握することが大切です。約1分・入力なしで使えます。"}}, {"@type": "Question", "name": "相続した土地を国に引き取ってもらえる制度はありますか？", "acceptedAnswer": {"@type": "Answer", "text": "「相続土地国庫帰属」という制度が利用できますが、使える条件があります。本診断では、あなたの状況で相続土地国庫帰属が使えるかどうかを無料で確認できます。"}}, {"@type": "Question", "name": "相続放棄はいつまで間に合いますか？", "acceptedAnswer": {"@type": "Answer", "text": "相続放棄には期限が設定されており、間に合うかどうかは個別の状況次第です。本診断では、相続放棄がまだ間に合う可能性があるかどうかを約1分で無料で判定できます。"}}, {"@type": "Question", "name": "相続した実家や土地を売る場合、どこに相談すればいいですか？", "acceptedAnswer": {"@type": "Answer", "text": "売却を選ぶ場合、頼れる窓口も状況によって異なります。本診断では、売る場合の相談先が分かるようになっています。名前や電話番号の入力なし・無料で利用できます。"}}]}</script>
 </section>
 <!--LLMO:END-->
 </body>
