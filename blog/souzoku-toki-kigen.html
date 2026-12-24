@@ -57,6 +57,117 @@
     間に合わない時は、期限までに「相続人申告登記」をしておく方法があります。
     正当な理由なく放置すると、10万円以下の過料を求められることがあります。
   </div>
+  <!-- 期限の計算(2026-12-24)。日付は送らず、この画面の中だけで計算する。Clarity にも写さない(data-clarity-mask) -->
+  <style>
+  .kg{border:2px solid var(--ai);border-radius:10px;background:var(--paper-2);padding:22px 20px;margin:26px 0}
+  .kg h2{font-family:var(--f-min);font-size:22px;line-height:1.5;margin:0 0 4px}
+  .kg p{font-size:17px;line-height:1.8;margin:8px 0}
+  .kg fieldset{border:0;margin:20px 0 0;min-width:0}
+  .kg legend{font-weight:700;font-size:18px;line-height:1.6;margin-bottom:8px;padding:0}
+  .kg .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .kg .row label:first-child{grid-column:1/-1}
+  .kg .row label{font-size:15px;line-height:1.6;color:var(--ink-sub);min-width:0}
+  .kg select{display:block;width:100%;min-height:52px;font:inherit;font-size:18px;color:var(--ink);background:var(--paper-2);border:2px solid #857C6D;border-radius:8px;padding:8px 10px}
+  .kg .pick{display:flex;align-items:center;gap:12px;min-height:52px;font-size:17px;line-height:1.5;cursor:pointer}
+  .kg .pick input{width:24px;height:24px;flex:none;accent-color:var(--ai)}
+  .kg button{display:block;width:100%;min-height:56px;margin-top:20px;border:0;border-radius:8px;background:var(--ai);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  .kg button:hover{background:var(--ai-deep)}
+  .kg .err{color:#8E2F1D;font-weight:700}
+  .kg .out{margin-top:20px;padding:18px;background:var(--ai-bg);border-radius:8px}
+  .kg .out:focus{outline:none}
+  .kg .day{font-family:var(--f-min);font-size:clamp(21px,5.8vw,32px);font-weight:700;line-height:1.4;margin:2px 0}
+  .kg .out a{display:flex;align-items:center;min-height:48px}
+  .kg .src{font-size:15px;color:var(--ink-sub)}
+  .kg [hidden]{display:none}
+  @media(min-width:560px){.kg .row{grid-template-columns:2fr 1fr 1fr}.kg .row label:first-child{grid-column:auto}}
+  </style>
+  <section class="kg" id="kigen" aria-labelledby="kg-h" data-clarity-mask="true" hidden>
+    <h2 id="kg-h">あなたの期限の日を出す</h2>
+    <p>入れた日付は送りません。この画面の中だけで計算します。</p>
+    <fieldset data-d="death"><legend>名義人が亡くなった日</legend><div class="row"></div></fieldset>
+    <fieldset><legend>自分が家や土地を相続したと知った日</legend>
+      <label class="pick"><input type="radio" name="kg-k" value="same" checked>亡くなった日と同じ</label>
+      <label class="pick"><input type="radio" name="kg-k" value="later">後から知った</label>
+      <div class="row" data-d="know" hidden></div></fieldset>
+    <fieldset><legend>分け方の話し合い</legend>
+      <label class="pick"><input type="radio" name="kg-s" value="none" checked>まだ・していない</label>
+      <label class="pick"><input type="radio" name="kg-s" value="done">まとまった</label>
+      <div class="row" data-d="split" hidden></div></fieldset>
+    <button type="button">期限の日を出す</button>
+    <p class="err" role="alert" hidden></p>
+    <div class="out" tabindex="-1" hidden></div>
+    <p class="src">数え方の根拠: <a href="https://laws.e-gov.go.jp/law/416AC0000000123" rel="noopener">不動産登記法</a>76条の2・76条の3と令和3年改正の附則5条6項、<a href="https://laws.e-gov.go.jp/law/129AC0000000089" rel="noopener">民法</a>140条・143条（e-Gov 法令検索）。結果は一般的な数え方による目安です。代替わりが重なっている、相続放棄をしたなど、事情で変わることがあります。正確な期限は法務局か司法書士に確かめてください。</p>
+  </section>
+  <script>
+  /*KIGEN-CORE*/
+  // 日付は {y,m,d}。2023年以前は月日が無くても結果が同じなので m,d を省ける
+  var KIGEN=(function(){
+    var START=Date.UTC(2024,3,1),DAY=864e5;
+    function t(o){return Date.UTC(o.y,(o.m||1)-1,o.d||1)}
+    function valid(o){var x=new Date(t(o));return x.getUTCMonth()===(o.m||1)-1&&x.getUTCDate()===(o.d||1)}
+    // 「知った日」と施行日の遅い方から3年。施行日(2024/4/1)からの分は、国の案内と同じ 2027/3/31。
+    // それより後は初日を数えず(民法140条)、起算日に当たる日の前日まで(143条)。当たる日が無ければその月の末日
+    function due(o){
+      if(t(o)<=START)return Date.UTC(2027,2,31);
+      var a=new Date(t(o)+DAY),y=a.getUTCFullYear()+3,m=a.getUTCMonth(),d=a.getUTCDate();
+      var e=new Date(Date.UTC(y,m,d));
+      return e.getUTCMonth()===m?e.getTime()-DAY:Date.UTC(y,m+1,0);
+    }
+    function calc(i,today){
+      var ds=[i.death,i.know,i.split].filter(Boolean),k=i.know||i.death,n;
+      for(n=0;n<ds.length;n++){if(!valid(ds[n]))return{err:"その日付はカレンダーにありません。月と日を確かめてください。"};if(t(ds[n])>today)return{err:"今日より先の日付が入っています。"}}
+      // 月日を省いた年どうしは、年だけで前後を比べる
+      function before(a,b){return a.m&&b.m?t(a)<t(b):a.y<b.y}
+      if(i.know&&before(i.know,i.death))return{err:"知った日が、亡くなった日より前になっています。"};
+      if(i.split&&before(i.split,i.death))return{err:"話し合いがまとまった日が、亡くなった日より前になっています。"};
+      return{due:due(k),old:t(k)<START,split:i.split?due(i.split):null};
+    }
+    return{calc:calc,days:function(a,today){return Math.round((a-today)/DAY)}};
+  })();
+  /*/KIGEN-CORE*/
+  (function(){
+    var box=document.getElementById("kigen"),out=box.querySelector(".out"),err=box.querySelector(".err"),now=new Date();
+    var today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),Y=now.getFullYear();
+    function wareki(y){return y>2019?"令和"+(y-2018):y===2019?"平成31・令和元":y>1989?"平成"+(y-1988):y===1989?"昭和64・平成元":"昭和"+(y-1925)}
+    function sel(name,first,list){var l=document.createElement("label"),s=document.createElement("select");l.textContent=name;s.add(new Option(first,""));list.forEach(function(v){s.add(new Option(v[1],v[0]))});l.appendChild(s);return l}
+    function range(a,b,u){var r=[];for(;a<=b;a++)r.push([a,a+u]);return r}
+    function field(key){
+      var f=box.querySelector('[data-d="'+key+'"]'),row=f.className==="row"?f:f.querySelector(".row"),ys=[],y;
+      for(y=Y;y>=1950;y--)ys.push([y,y+"年（"+wareki(y)+"年）"]);ys.push([1949,"1949年（昭和24年）以前"]);
+      row.appendChild(sel("年","選ぶ",ys));row.appendChild(sel("月","選ぶ",range(1,12,"月")));row.appendChild(sel("日","選ぶ",range(1,31,"日")));
+      var s=row.querySelectorAll("select"),md=[s[1].parentNode,s[2].parentNode];
+      function sync(){md.forEach(function(e){e.hidden=!(+s[0].value>=2024)})}
+      s[0].addEventListener("change",sync);sync();
+      return{row:row,first:s[0],get:function(){var y=+s[0].value;if(!y)return null;if(y<2024)return{y:y};return s[1].value&&s[2].value?{y:y,m:+s[1].value,d:+s[2].value}:null}};
+    }
+    var F={death:field("death"),know:field("know"),split:field("split")};
+    function on(name,v){return box.querySelector('[name="'+name+'"]:checked').value===v}
+    function reset(){out.hidden=true;err.hidden=true}
+    box.addEventListener("change",function(){F.know.row.hidden=!on("kg-k","later");F.split.row.hidden=!on("kg-s","done");reset()});
+    function ymd(t){var d=new Date(t);return d.getUTCFullYear()+"年"+(d.getUTCMonth()+1)+"月"+d.getUTCDate()+"日（"+"日月火水木金土"[d.getUTCDay()]+"）"}
+    function left(t){var n=KIGEN.days(t,today);return n>0?"今日からあと"+n.toLocaleString("ja-JP")+"日です。":n===0?"今日がその日です。":"この日は過ぎています。過ぎた後でも登記の申請はできます。早めに法務局か司法書士に相談してください。"}
+    function closed(t){var w=new Date(t).getUTCDay();return w%6?"":"この日は"+(w?"土":"日")+"曜日で、法務局の窓口は休みです。前の平日までを目安にしてください。"}
+    function p(text,c){var e=document.createElement("p");e.textContent=text;if(c)e.className=c;out.appendChild(e)}
+    function go(href,text){var a=document.createElement("a");a.href=href;a.textContent=text;a.addEventListener("click",function(){ev("kigen_next",href.slice(1))});out.appendChild(a)}
+    function ev(n,id){if(typeof gtag==="function")gtag("event",n,{link_id:id,transport_type:"beacon"})}  // 日付も結果も渡さない
+    function fail(m,el){err.textContent=m;err.hidden=false;if(el)el.focus()}
+    box.querySelector("button").addEventListener("click",function(){
+      reset();
+      var i={death:F.death.get(),know:null,split:null};
+      if(!i.death)return fail("亡くなった日を選んでください。",F.death.first);
+      if(on("kg-k","later")&&!(i.know=F.know.get()))return fail("知った日を選んでください。",F.know.first);
+      if(on("kg-s","done")&&!(i.split=F.split.get()))return fail("話し合いがまとまった日を選んでください。",F.split.first);
+      var r=KIGEN.calc(i,today);if(r.err)return fail(r.err);
+      out.textContent="";
+      p("相続登記の期限の目安");p(ymd(r.due),"day");p(left(r.due)+closed(r.due));
+      p(r.old?"義務が始まった2024年4月1日より前に知った相続なので、2024年4月1日から3年で数えています。":"相続したと知った日から3年で数えています。");
+      if(r.split){p("話し合いの前に「相続人申告登記」か、法律どおりの割合での登記を済ませていた方は、まとまった内容の登記の期限が別にあります。");p(ymd(r.split),"day");p(left(r.split)+closed(r.split))}
+      go("#a5","まず何から手をつけるか");go("#a4","間に合わない時の「相続人申告登記」");
+      out.hidden=false;out.focus({preventScroll:true});out.scrollIntoView({block:"nearest"});ev("kigen_calc","toki-kigen");
+    });
+    box.hidden=false;
+  })();
+  </script>
     <div class="jump">読むのが大変な方へ — <a href="../">5つの質問に答えるだけで、あなたの場合にどうなるかが分かります</a>（30秒・登録不要）</div>
 
   <nav class="toc">
